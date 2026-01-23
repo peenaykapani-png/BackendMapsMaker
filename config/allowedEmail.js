@@ -4,3 +4,4 @@ export const allowedEmails = [
     'homesinsindh@gmail@gmail.com',
     'demo@gmail.com'
 ];
+module.exports = allowedEmails;
