@@ -22,6 +22,7 @@ app.use(cors({
   credentials: true,
 }));
 
+
 app.set('trust proxy', 1);
 
 app.use(session({
@@ -30,11 +31,11 @@ app.use(session({
   saveUninitialized: false,
   proxy: true,
   cookie: {
-    secure: true,
-    httpOnly: true,
-    sameSite: 'none',
-    maxAge: 24 * 60 * 60 * 1000
-  }
+  secure: true,
+  httpOnly: true,
+  sameSite: 'none',
+  maxAge: 24 * 60 * 60 * 1000
+}
 }));
 
 app.use(passport.initialize());
