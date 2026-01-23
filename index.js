@@ -16,50 +16,43 @@ connectDB();
 
 const app = express();
 
-/* =======================
-   Middlewares
-======================= */
-
-app.set('trust proxy', 1);
-
+// Middlewares
 app.use(cors({
-  origin: process.env.FRONTEND_URL,
+  // ❗️ FRONTEND_URL ko environment variable se lein
+  origin: process.env.FRONTEND_URL || 'https://mapsmakerfrontend-production.up.railway.app',
   methods: ["GET", "POST", "PUT", "DELETE"],
   credentials: true,
 }));
 
-app.use(express.json());
-app.use(cookieParser());
+app.set('trust proxy', 1); 
 
 app.use(session({
-  secret: process.env.SESSION_SECRET,
+  secret: process.env.SESSION_SECRET || 'fallback-secret-for-dev', 
   resave: false,
   saveUninitialized: false,
-  proxy: true,
+  proxy: true, // Required for Vercel
   cookie: {
-    secure: true,        // Railway = HTTPS
+    secure: true,
     httpOnly: true,
     sameSite: 'none',
-    maxAge: 24 * 60 * 60 * 1000,
+    maxAge: 24 * 60 * 60 * 1000
   }
 }));
 
 app.use(passport.initialize());
 app.use(passport.session());
 
-/* =======================
-   Routes
-======================= */
+app.use(express.json());
 
+// Routes
 app.use('/users', userRoutes);
 app.use('/photos', photoRoutes);
 
-// Root
+// Google Auth
 app.get('/', (req, res) => {
-  res.send('<h2>Backend is running 🚀</h2><a href="/auth/google">Login with Google</a>');
+  res.send('<a href="/auth/google">Continue With Google</a>');
 });
 
-// Google Auth
 app.get('/auth/google',
   passport.authenticate('google', {
     scope: [
@@ -75,30 +68,28 @@ app.get('/auth/google',
 app.get('/gtoken',
   passport.authenticate('google', {
     failureRedirect: `${process.env.FRONTEND_URL}/home`,
-    successRedirect: '/photos/sync-images',
+    successRedirect: '/photos/sync-images', // must exist in photoRoutes
   })
 );
 
 app.get('/logout', (req, res, next) => {
   req.logout(err => {
     if (err) return next(err);
-    res.redirect(process.env.FRONTEND_URL);
+    res.redirect('/');
   });
 });
 
-// Test API
+// ✅ Test API for images
 app.get('/api/images', async (req, res) => {
   try {
-    const images = await Image.find({
-      latitude: { $ne: null },
-      longitude: { $ne: null }
-    });
+    const images = await Image.find({ latitude: { $ne: null }, longitude: { $ne: null } });
     res.json(images);
   } catch (err) {
-    console.error(err);
+    console.error('Failed to fetch images:', err.message);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
+
 
 /* =======================
    Server Start (Railway)
@@ -109,3 +100,7 @@ const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);
 });
+
+
+// ✅ Vercel ke liye app ko export karein
+module.exports = app;
