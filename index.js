@@ -12,13 +12,11 @@ const Image = require('./models/Image.model.js');
 require('./auth/google.js');
 
 dotenv.config();
-connectDB();
 
 const app = express();
 
 // Middlewares
 app.use(cors({
-  // ❗️ FRONTEND_URL ko environment variable se lein
   origin: process.env.FRONTEND_URL || 'https://mapsmakerfrontend-production.up.railway.app',
   methods: ["GET", "POST", "PUT", "DELETE"],
   credentials: true,
@@ -30,9 +28,9 @@ app.use(session({
   secret: process.env.SESSION_SECRET || 'fallback-secret-for-dev', 
   resave: false,
   saveUninitialized: false,
-  proxy: true, // Required for Vercel
+  proxy: true,
   cookie: {
-    secure: true,
+    secure: true,     // works with HTTPS on Railway
     httpOnly: true,
     sameSite: 'none',
     maxAge: 24 * 60 * 60 * 1000
@@ -43,16 +41,21 @@ app.use(passport.initialize());
 app.use(passport.session());
 
 app.use(express.json());
+app.use(cookieParser());
 
 // Routes
 app.use('/users', userRoutes);
 app.use('/photos', photoRoutes);
 
-// Google Auth
+// ✅ Default root route
 app.get('/', (req, res) => {
   res.send('<a href="/auth/google">Continue With Google</a>');
 });
 
+// Favicon route to prevent 502 on browsers
+app.get('/favicon.ico', (req, res) => res.sendStatus(204));
+
+// Google Auth
 app.get('/auth/google',
   passport.authenticate('google', {
     scope: [
@@ -68,7 +71,7 @@ app.get('/auth/google',
 app.get('/gtoken',
   passport.authenticate('google', {
     failureRedirect: `${process.env.FRONTEND_URL}/home`,
-    successRedirect: '/photos/sync-images', // must exist in photoRoutes
+    successRedirect: '/photos/sync-images',
   })
 );
 
@@ -79,7 +82,7 @@ app.get('/logout', (req, res, next) => {
   });
 });
 
-// ✅ Test API for images
+// Test API for images
 app.get('/api/images', async (req, res) => {
   try {
     const images = await Image.find({ latitude: { $ne: null }, longitude: { $ne: null } });
@@ -90,17 +93,23 @@ app.get('/api/images', async (req, res) => {
   }
 });
 
-
 /* =======================
    Server Start (Railway)
 ======================= */
 
 const PORT = process.env.PORT || 4000;
 
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT}`);
-});
+// ✅ Connect to MongoDB first, then start the server
+connectDB()
+  .then(() => {
+    console.log('✅ MongoDB connected');
+    app.listen(PORT, () => {
+      console.log(`🚀 Server running on port ${PORT}`);
+    });
+  })
+  .catch(err => {
+    console.error('❌ MongoDB connection failed:', err.message);
+  });
 
-
-// ✅ Vercel ke liye app ko export karein
+// Export for Vercel
 module.exports = app;
