@@ -15,22 +15,22 @@ dotenv.config();
 
 const app = express();
 
-// Middlewares
+// ------------------- Middlewares -------------------
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'https://mapsmakerfrontend-production.up.railway.app',
+  origin: process.env.FRONTEND_URL,
   methods: ["GET", "POST", "PUT", "DELETE"],
   credentials: true,
 }));
 
-app.set('trust proxy', 1); 
+app.set('trust proxy', 1);
 
 app.use(session({
-  secret: process.env.SESSION_SECRET || 'fallback-secret-for-dev', 
+  secret: process.env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
   proxy: true,
   cookie: {
-    secure: true,     // works with HTTPS on Railway
+    secure: true,
     httpOnly: true,
     sameSite: 'none',
     maxAge: 24 * 60 * 60 * 1000
@@ -39,30 +39,25 @@ app.use(session({
 
 app.use(passport.initialize());
 app.use(passport.session());
-
 app.use(express.json());
 app.use(cookieParser());
 
-// Routes
+// ------------------- Routes -------------------
 app.use('/users', userRoutes);
 app.use('/photos', photoRoutes);
 
-// ✅ Default root route
+// Root route
 app.get('/', (req, res) => {
   res.send('<a href="/auth/google">Continue With Google</a>');
 });
 
-// Favicon route to prevent 502 on browsers
+// Ignore favicon to prevent 502
 app.get('/favicon.ico', (req, res) => res.sendStatus(204));
 
-// Google Auth
+// Google Auth routes
 app.get('/auth/google',
   passport.authenticate('google', {
-    scope: [
-      'profile',
-      'email',
-      'https://www.googleapis.com/auth/drive.readonly'
-    ],
+    scope: ['profile', 'email', 'https://www.googleapis.com/auth/drive.readonly'],
     accessType: 'offline',
     prompt: 'consent'
   })
@@ -93,13 +88,16 @@ app.get('/api/images', async (req, res) => {
   }
 });
 
-/* =======================
-   Server Start (Railway)
-======================= */
+// ------------------- Start Server (Railway) -------------------
 
-const PORT = process.env.PORT || 4000;
+// ✅ Railway provides the PORT automatically
+const PORT = process.env.PORT;
+if (!PORT) {
+  console.error('❌ No PORT defined. Railway provides PORT automatically.');
+  process.exit(1);
+}
 
-// ✅ Connect to MongoDB first, then start the server
+// Start server only after DB is connected
 connectDB()
   .then(() => {
     console.log('✅ MongoDB connected');
@@ -111,5 +109,5 @@ connectDB()
     console.error('❌ MongoDB connection failed:', err.message);
   });
 
-// Export for Vercel
+// Export for Vercel (optional)
 module.exports = app;
