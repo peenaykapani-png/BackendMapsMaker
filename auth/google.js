@@ -2,7 +2,7 @@ const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
 require('dotenv').config();
 const axios = require('axios');
-const { allowedEmails } = require('../config/allowedEmail');
+const allowedEmails = require('../config/allowedEmail'); // ✅ updated import
 
 passport.use(new GoogleStrategy({
     clientID: process.env.GOOGLE_CLIENT_ID,
