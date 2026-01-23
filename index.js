@@ -1,4 +1,3 @@
-// index.js
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
@@ -8,7 +7,6 @@ const photoRoutes = require('./routes/photo.route.js');
 const cookieParser = require('cookie-parser');
 const passport = require('passport');
 const session = require('express-session');
-const MongoStore = require('connect-mongo');
 const Image = require('./models/Image.model.js');
 
 require('./auth/google.js');
@@ -18,29 +16,26 @@ dotenv.config();
 const app = express();
 
 // ------------------- Middlewares -------------------
-
-// CORS setup
 app.use(cors({
-  origin: process.env.FRONTEND_URL, // must include https://
+  origin: process.env.FRONTEND_URL,
   methods: ["GET", "POST", "PUT", "DELETE"],
   credentials: true,
 }));
 
-app.set('trust proxy', 1); // for secure cookies behind proxies
 
-// Session setup using MongoStore (production-ready)
+app.set('trust proxy', 1);
+
 app.use(session({
   secret: process.env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
   proxy: true,
-  store: MongoStore.create({ mongoUrl: process.env.MONGO_URI }),
   cookie: {
-    secure: process.env.NODE_ENV === 'production', // only HTTPS in prod
-    httpOnly: true,
-    sameSite: 'none', // cross-site cookies for frontend
-    maxAge: 24 * 60 * 60 * 1000 // 1 day
-  }
+  secure: true,
+  httpOnly: true,
+  sameSite: 'none',
+  maxAge: 24 * 60 * 60 * 1000
+}
 }));
 
 app.use(passport.initialize());
@@ -57,10 +52,10 @@ app.get('/', (req, res) => {
   res.send('<a href="/auth/google">Continue With Google</a>');
 });
 
-// Ignore favicon
+// Ignore favicon to prevent 502
 app.get('/favicon.ico', (req, res) => res.sendStatus(204));
 
-// ------------------- Google Auth -------------------
+// Google Auth routes
 app.get('/auth/google',
   passport.authenticate('google', {
     scope: ['profile', 'email', 'https://www.googleapis.com/auth/drive.readonly'],
@@ -83,7 +78,7 @@ app.get('/logout', (req, res, next) => {
   });
 });
 
-// ------------------- Test API -------------------
+// Test API for images
 app.get('/api/images', async (req, res) => {
   try {
     const images = await Image.find({ latitude: { $ne: null }, longitude: { $ne: null } });
@@ -94,9 +89,16 @@ app.get('/api/images', async (req, res) => {
   }
 });
 
-// ------------------- Start Server -------------------
-const PORT = process.env.PORT || 8080; // fallback to 8080 if PORT not defined
+// ------------------- Start Server (Railway) -------------------
 
+// ✅ Railway provides the PORT automatically
+const PORT = process.env.PORT;
+if (!PORT) {
+  console.error('❌ No PORT defined. Railway provides PORT automatically.');
+  process.exit(1);
+}
+
+// Start server only after DB is connected
 connectDB()
   .then(() => {
     console.log('✅ MongoDB connected');
@@ -106,7 +108,8 @@ connectDB()
   })
   .catch(err => {
     console.error('❌ MongoDB connection failed:', err.message);
-    process.exit(1);
   });
 
+// Export for Vercel (optional)
 module.exports = app;
+comp index js code
