@@ -112,4 +112,3 @@ connectDB()
 
 // Export for Vercel (optional)
 module.exports = app;
-comp index js code
